@@ -90,6 +90,10 @@ async function runTranslate(explicitSourcePath: string | undefined, options: str
   const provider = new OpenAICompatibleProvider({
     baseUrl,
     model,
+    ...(config?.provider.maxAttempts ? { maxAttempts: config.provider.maxAttempts } : {}),
+    ...(config?.provider.retryBaseDelayMs !== undefined ? { retryBaseDelayMs: config.provider.retryBaseDelayMs } : {}),
+    ...(config?.provider.maxInputCharacters ? { maxInputCharacters: config.provider.maxInputCharacters } : {}),
+    ...(config?.provider.maxOutputCharacters ? { maxOutputCharacters: config.provider.maxOutputCharacters } : {}),
     ...(process.env[apiKeyEnv] ? { apiKey: process.env[apiKeyEnv] } : {}),
   });
   const result = await translateDocument(
