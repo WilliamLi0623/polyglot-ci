@@ -1,0 +1,145 @@
+import { readFile, writeFile } from 'node:fs/promises';
+import { relative, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createPlan } from './core/engine.js';
+import { parseConfig } from './core/config.js';
+import { parseManifest, serializeManifest } from './core/manifest.js';
+import { translateDocument } from './core/translation.js';
+import type { TranslationManifest } from './core/planner.js';
+import type { TranslationPlan } from './core/engine.js';
+import { OpenAICompatibleProvider } from './providers/openai-compatible.js';
+
+export function formatPlanResult(plan: TranslationPlan, language: string): string {
+  return `${JSON.stringify({
+    language,
+    sourcePath: plan.sourcePath,
+    sourceHash: plan.sourceHash,
+    actions: plan.actions,
+    segments: plan.segments,
+  }, null, 2)}\n`;
+}
+
+export function parsePlanArguments(argv: string[]): {
+  command: string | undefined;
+  sourcePath: string | undefined;
+  options: string[];
+} {
+  const [command, ...rest] = argv;
+  const hasSourcePath = rest[0] !== undefined && !rest[0].startsWith('--');
+  return {
+    command,
+    sourcePath: hasSourcePath ? rest[0] : undefined,
+    options: hasSourcePath ? rest.slice(1) : rest,
+  };
+}
+
+export async function runCli(argv: string[] = process.argv.slice(2)): Promise<number> {
+  const { command, sourcePath: explicitSourcePath, options } = parsePlanArguments(argv);
+  if (command === 'translate') {
+    return runTranslate(explicitSourcePath, options);
+  }
+  if (command !== 'plan') {
+    console.error('Usage: polyglot-ci plan [markdown-file] [--config <path>] [--language <code>] [--manifest <path>]');
+    return 2;
+  }
+
+  const configPath = readOption(options, '--config');
+  const config = configPath ? parseConfig(await readFile(configPath, 'utf8')) : undefined;
+  const sourcePath = explicitSourcePath ?? config?.files[0]?.source;
+  if (!sourcePath) {
+    console.error('A Markdown source file or a config with at least one file mapping is required');
+    return 2;
+  }
+  const language = readOption(options, '--language') ?? config?.targetLanguages[0] ?? 'und';
+  const manifestPath = readOption(options, '--manifest');
+  const source = await readFile(sourcePath, 'utf8');
+  const canonicalSourcePath = relative(process.cwd(), resolve(sourcePath)).split(sep).join('/');
+  const previousManifest = manifestPath ? parseManifest(await readFile(manifestPath, 'utf8')) : undefined;
+  process.stdout.write(formatPlanResult(createPlan(source, canonicalSourcePath, previousManifest), language));
+  return 0;
+}
+
+async function runTranslate(explicitSourcePath: string | undefined, options: string[]): Promise<number> {
+  const configPath = readOption(options, '--config');
+  const config = configPath ? parseConfig(await readFile(configPath, 'utf8')) : undefined;
+  const sourcePath = explicitSourcePath ?? config?.files[0]?.source;
+  const targetPath = readOption(options, '--target');
+  if (!sourcePath || !targetPath) {
+    console.error('translate requires a source file and --target <path>');
+    return 2;
+  }
+
+  const language = readOption(options, '--language') ?? config?.targetLanguages[0] ?? 'und';
+  const model = readOption(options, '--model') ?? config?.provider.model;
+  if (!model) {
+    console.error('translate requires --model or provider.model in the config');
+    return 2;
+  }
+  const providerType = config?.provider.type ?? 'openai-compatible';
+  if (providerType !== 'openai-compatible') {
+    throw new Error(`Provider type ${providerType} is not wired into the CLI yet`);
+  }
+
+  const source = await readFile(sourcePath, 'utf8');
+  const canonicalSourcePath = relative(process.cwd(), resolve(sourcePath)).split(sep).join('/');
+  const manifestPath = readOption(options, '--manifest');
+  const previousManifest = manifestPath ? parseManifest(await readFile(manifestPath, 'utf8')) : undefined;
+  const existingTarget = await readOptionalFile(targetPath);
+  const apiKeyEnv = readOption(options, '--api-key-env') ?? 'OPENAI_API_KEY';
+  const baseUrl = readOption(options, '--base-url') ?? config?.provider.baseUrl ?? 'https://api.openai.com/v1';
+  const provider = new OpenAICompatibleProvider({
+    baseUrl,
+    model,
+    ...(process.env[apiKeyEnv] ? { apiKey: process.env[apiKeyEnv] } : {}),
+  });
+  const result = await translateDocument(
+    source,
+    canonicalSourcePath,
+    language,
+    provider,
+    previousManifest,
+    existingTarget,
+  );
+
+  await writeFile(targetPath, result.output, 'utf8');
+  if (manifestPath) {
+    await writeFile(manifestPath, serializeManifest(result.manifest), 'utf8');
+  }
+  process.stdout.write(`${JSON.stringify({
+    targetPath,
+    manifestPath,
+    actions: result.plan.actions,
+  }, null, 2)}\n`);
+  return 0;
+}
+
+async function readOptionalFile(path: string): Promise<string | undefined> {
+  try {
+    return await readFile(path, 'utf8');
+  } catch (error: unknown) {
+    if (isNodeError(error) && error.code === 'ENOENT') {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
+function isNodeError(error: unknown): error is NodeJS.ErrnoException {
+  return error instanceof Error && 'code' in error;
+}
+
+function readOption(options: string[], name: string): string | undefined {
+  const index = options.indexOf(name);
+  return index >= 0 ? options[index + 1] : undefined;
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  runCli().then((code) => {
+    process.exitCode = code;
+  }).catch((error: unknown) => {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exitCode = 1;
+  });
+}
+
+export type { TranslationManifest };

@@ -1,0 +1,83 @@
+name: Polyglot CI
+description: Plan or run incremental Markdown and MDX localization changes
+author: Polyglot CI contributors
+inputs:
+  mode:
+    description: Action mode. Supports plan, translate, and release.
+    required: false
+    default: plan
+  source:
+    description: Source Markdown or MDX file
+    required: false
+  target:
+    description: Target Markdown or MDX file used by translate mode
+    required: false
+  config:
+    description: Optional path to .i18n.yml
+    required: false
+  language:
+    description: Target language code
+    required: false
+    default: und
+  manifest:
+    description: Optional path to a committed translation manifest
+    required: false
+  model:
+    description: Provider model used by translate mode
+    required: false
+  base-url:
+    description: OpenAI-compatible API base URL
+    required: false
+  api-key-env:
+    description: Environment variable containing the provider API key
+    required: false
+    default: OPENAI_API_KEY
+  output-mode:
+    description: translate output mode. Use working-tree or pull-request.
+    required: false
+  github-token:
+    description: GitHub token used by pull-request mode
+    required: false
+  branch:
+    description: Translation branch used by pull-request mode
+    required: false
+  base-branch:
+    description: Pull Request base branch
+    required: false
+  pr-title:
+    description: Pull Request title
+    required: false
+  pr-body:
+    description: Pull Request body
+    required: false
+  release-id:
+    description: GitHub Release ID used by release mode
+    required: false
+  release-sections:
+    description: JSON file containing localized release sections
+    required: false
+outputs:
+  plan:
+    description: JSON translation plan
+  translate-count:
+    description: Number of segments requiring translation
+  conflict-count:
+    description: Number of human-edited conflicts
+  target:
+    description: Target file written by translate mode
+  manifest:
+    description: Serialized Manifest written by translate mode
+  pull-request-number:
+    description: Created or updated Pull Request number
+  pull-request-url:
+    description: Created or updated Pull Request URL
+  release-updated:
+    description: Whether release mode updated the Release body
+  release-url:
+    description: Updated GitHub Release URL
+runs:
+  using: node24
+  main: action-dist/index.js
+branding:
+  icon: globe
+  color: blue
