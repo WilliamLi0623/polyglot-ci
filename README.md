@@ -2,6 +2,10 @@
 
 Release-aware, Git-native localization for GitHub repositories.
 
+[![CI](https://github.com/WilliamLi0623/polyglot-ci/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/WilliamLi0623/polyglot-ci/actions/workflows/ci.yml)
+[![Latest Release](https://img.shields.io/github/v/release/WilliamLi0623/polyglot-ci)](https://github.com/WilliamLi0623/polyglot-ci/releases)
+[![License](https://img.shields.io/github/license/WilliamLi0623/polyglot-ci)](LICENSE)
+
 ## Current release
 
 The current release supports Markdown and MDX segmentation, headings, paragraphs, list items, table cells, protected inline code, link destinations, MDX expressions, JSX nodes, translation manifests, incremental planning, OpenAI-compatible, Anthropic, Gemini, and Ollama-compatible providers, and GitHub Action write modes.
@@ -45,7 +49,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: your-org/polyglot-ci@v0
+      - uses: WilliamLi0623/polyglot-ci@v0
         with:
           mode: plan
           source: README.md
@@ -55,7 +59,7 @@ jobs:
 Plan mode performs no network calls and requires no model secret. Translate mode calls the configured OpenAI-compatible endpoint and writes the target file in the runner workspace.
 
 ```yaml
-- uses: your-org/polyglot-ci@v0
+- uses: WilliamLi0623/polyglot-ci@v0
   with:
     mode: translate
     source: README.md
@@ -74,7 +78,7 @@ permissions:
   contents: write
   pull-requests: write
 
-- uses: your-org/polyglot-ci@v0
+- uses: WilliamLi0623/polyglot-ci@v0
   with:
     mode: translate
     source: README.md
