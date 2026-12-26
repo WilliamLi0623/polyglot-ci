@@ -2,6 +2,13 @@
 
 All notable changes to Polyglot CI are documented here.
 
+## [0.3.0] - 2026-12-26
+
+### Added
+
+- Public repository release preparation with issue templates, Pull Request template, CODEOWNERS, configuration documentation, and repository metadata.
+- Published Action bundle and public CI verification path.
+
 ## [0.2.0] - 2026-12-26
 
 ### Added

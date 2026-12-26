@@ -1,12 +1,20 @@
 {
   "name": "polyglot-ci",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "bin": {
     "polyglot-ci": "dist/src/cli.js"
   },
   "description": "Release-aware, Git-native localization for GitHub repositories",
-  "keywords": ["github-action", "localization", "i18n", "markdown", "mdx", "translation", "release-notes"],
+  "keywords": [
+    "github-action",
+    "localization",
+    "i18n",
+    "markdown",
+    "mdx",
+    "translation",
+    "release-notes"
+  ],
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
