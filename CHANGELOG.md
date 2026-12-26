@@ -2,6 +2,12 @@
 
 All notable changes to Polyglot CI are documented here.
 
+## [0.5.1] - 2026-12-26
+
+### Fixed
+
+- Updated public CI and Release workflows to Node 24-compatible checkout and setup-node actions.
+
 ## [0.5.0] - 2026-12-26
 
 ### Added
@@ -44,3 +50,4 @@ All notable changes to Polyglot CI are documented here.
 - Provider input and output character budgets.
 - GitHub Action modes for planning, translation, Pull Requests, and Release body updates.
 - Project maintenance files, CI, security guidance, and a committed Action bundle.
+
