@@ -2,6 +2,14 @@
 
 All notable changes to Polyglot CI are documented here.
 
+## [0.5.0] - 2026-12-26
+
+### Added
+
+- JSON locale segmentation by JSON Pointer paths.
+- JSON placeholder protection and structure-preserving translation output.
+- Automatic JSON format selection in CLI and GitHub Action translation mode.
+
 ## [0.4.0] - 2026-12-26
 
 ### Added

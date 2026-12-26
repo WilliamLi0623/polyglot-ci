@@ -9,6 +9,9 @@ inputs:
   source:
     description: Source Markdown or MDX file
     required: false
+  format:
+    description: Source format. Defaults to json for .json files and markdown otherwise.
+    required: false
   target:
     description: Target Markdown or MDX file used by translate mode
     required: false

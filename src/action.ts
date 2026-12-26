@@ -6,11 +6,13 @@ import { createPlan } from './core/engine.js';
 import { parseConfig } from './core/config.js';
 import { parseGlossary, renderGlossaryInstruction } from './core/glossary.js';
 import { parseManifest, serializeManifest } from './core/manifest.js';
+import { planTranslation } from './core/planner.js';
 import { translateDocument } from './core/translation.js';
 import { createProvider, type ProviderFactoryConfig } from './providers/factory.js';
 import { publishPullRequest, type GitHubGitApi } from './github/pull-request.js';
 import { updateReleaseBody, type GitHubReleaseApi } from './github/release.js';
 import type { ReleaseSection } from './release/release-notes.js';
+import { segmentJson, translateJsonDocument } from './parsers/json.js';
 
 async function run(): Promise<void> {
   const mode = core.getInput('mode') || 'plan';
@@ -31,7 +33,13 @@ async function run(): Promise<void> {
   const canonicalSourcePath = relative(process.cwd(), resolve(sourcePath)).split(sep).join('/');
   const serializedManifest = manifestPath ? await readOptionalFile(manifestPath) : undefined;
   const previousManifest = serializedManifest ? parseManifest(serializedManifest) : undefined;
-  const plan = createPlan(source, canonicalSourcePath, previousManifest);
+  const format = core.getInput('format') || (sourcePath.toLowerCase().endsWith('.json') ? 'json' : 'markdown');
+  const plan = format === 'json'
+    ? (() => {
+      const segmentation = segmentJson(source, canonicalSourcePath);
+      return { ...segmentation, actions: planTranslation(segmentation.segments, previousManifest) };
+    })()
+    : createPlan(source, canonicalSourcePath, previousManifest);
   let outputTarget: string | undefined;
   let manifestOutput: string | undefined;
   let pullRequest: { number: number; url: string; created: boolean } | undefined;
@@ -59,15 +67,9 @@ async function run(): Promise<void> {
       ...(config?.provider.maxInputCharacters ? { maxInputCharacters: config.provider.maxInputCharacters } : {}),
       ...(config?.provider.maxOutputCharacters ? { maxOutputCharacters: config.provider.maxOutputCharacters } : {}),
     });
-    const result = await translateDocument(
-      source,
-      canonicalSourcePath,
-      language,
-      provider,
-      previousManifest,
-      existingTarget,
-      glossary ? { glossary } : undefined,
-    );
+    const result = format === 'json'
+      ? await translateJsonDocument(source, canonicalSourcePath, language, provider, previousManifest, existingTarget)
+      : await translateDocument(source, canonicalSourcePath, language, provider, previousManifest, existingTarget, glossary ? { glossary } : undefined);
     await writeFile(targetPath, result.output, 'utf8');
     if (manifestPath) {
       manifestOutput = serializeManifest(result.manifest);

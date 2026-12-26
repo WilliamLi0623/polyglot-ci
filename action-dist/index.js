@@ -99706,7 +99706,122 @@ async function updateReleaseBody(api, input) {
     };
 }
 
+;// ./src/parsers/json.ts
+
+
+
+
+function segmentJson(source, sourcePath) {
+    const value = JSON.parse(source);
+    const segments = [];
+    walk(value, '');
+    return {
+        sourcePath,
+        sourceHash: json_hash(source),
+        segments,
+    };
+    function walk(current, jsonPath) {
+        if (typeof current === 'string') {
+            const protectedTokens = [];
+            const rendered = protectPlaceholders(current, protectedTokens);
+            segments.push({
+                id: `${sourcePath}:json:${jsonPath || '/'}`,
+                kind: 'json-value',
+                jsonPath: jsonPath || '/',
+                source: rendered,
+                sourceHash: json_hash(rendered),
+                protected: protectedTokens,
+            });
+            return;
+        }
+        if (Array.isArray(current)) {
+            current.forEach((item, index) => walk(item, `${jsonPath}/${index}`));
+            return;
+        }
+        if (typeof current === 'object' && current !== null) {
+            for (const [key, item] of Object.entries(current)) {
+                walk(item, `${jsonPath}/${escapePointer(key)}`);
+            }
+        }
+    }
+}
+async function translateJsonDocument(source, sourcePath, language, provider, previousManifest, existingTarget) {
+    const sourceValue = JSON.parse(source);
+    const segmentation = segmentJson(source, sourcePath);
+    const actions = planTranslation(segmentation.segments, previousManifest);
+    const plan = { ...segmentation, actions };
+    const targetSegments = existingTarget ? segmentJson(existingTarget, sourcePath).segments : [];
+    const targetById = new Map(targetSegments.map((segment) => [segment.id, segment]));
+    const sourceById = new Map(segmentation.segments.map((segment) => [segment.id, segment]));
+    const toTranslate = actions
+        .filter((action) => action.action === 'translate')
+        .map((action) => sourceById.get(action.id))
+        .filter((segment) => segment !== undefined);
+    const translated = toTranslate.length === 0 ? [] : await provider.translate({ language, segments: toTranslate });
+    const translatedById = new Map(translated.map((result) => [result.id, result.text]));
+    const outputValue = cloneJson(sourceValue);
+    const records = [];
+    for (const action of actions) {
+        if (action.action === 'delete')
+            continue;
+        const sourceSegment = sourceById.get(action.id);
+        if (!sourceSegment)
+            throw new Error(`Plan references missing JSON segment: ${action.id}`);
+        if (action.action === 'conflict')
+            throw new Error(`Human-edited JSON segment requires review: ${action.id}`);
+        const targetSegment = targetById.get(action.id);
+        const rawText = action.action === 'translate' ? translatedById.get(action.id) : targetSegment?.source;
+        const protectedTokens = action.action === 'translate' ? sourceSegment.protected : targetSegment?.protected;
+        if (rawText === undefined || protectedTokens === undefined) {
+            throw new Error(`No JSON translation available for segment: ${action.id}`);
+        }
+        const translation = restoreProtectedTokens(rawText, protectedTokens);
+        setJsonPointer(outputValue, sourceSegment.jsonPath, translation);
+        records.push({
+            segment: sourceSegment,
+            translation,
+            status: action.action === 'translate' ? 'machine' : previousManifest?.segments[action.id]?.status ?? 'machine',
+        });
+    }
+    return {
+        output: `${JSON.stringify(outputValue, null, 2)}\n`,
+        plan,
+        records,
+        manifest: buildManifest(sourcePath, language, records),
+    };
+}
+function protectPlaceholders(value, protectedTokens) {
+    return value.replace(/\{\{[^{}]+\}\}|\$\{[^{}]+\}|%(?:\d+\$)?[a-zA-Z]|\{[a-zA-Z_][\w.]*\}/g, (match) => {
+        const token = `__POLYGLOT_TOKEN_${String(protectedTokens.length + 1).padStart(3, '0')}__`;
+        protectedTokens.push({ token, value: match, kind: 'placeholder' });
+        return token;
+    });
+}
+function setJsonPointer(root, pointer, value) {
+    const parts = pointer.split('/').slice(1).map(unescapePointer);
+    if (parts.length === 0)
+        throw new Error('JSON root string translations are not supported');
+    let current = root;
+    for (const part of parts.slice(0, -1))
+        current = current[part];
+    current[parts[parts.length - 1]] = value;
+}
+function cloneJson(value) {
+    return JSON.parse(JSON.stringify(value));
+}
+function escapePointer(value) {
+    return value.replace(/~/g, '~0').replace(/\//g, '~1');
+}
+function unescapePointer(value) {
+    return value.replace(/~1/g, '/').replace(/~0/g, '~');
+}
+function json_hash(value) {
+    return __WEBPACK_EXTERNAL_MODULE_node_crypto_803ecaf5_createHash__('sha256').update(value, 'utf8').digest('hex');
+}
+
 ;// ./src/action.ts
+
+
 
 
 
@@ -99737,7 +99852,13 @@ async function run() {
     const canonicalSourcePath = __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_relative__(process.cwd(), __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_resolve__(sourcePath)).split(__WEBPACK_EXTERNAL_MODULE_node_path_02319fef_sep__).join('/');
     const serializedManifest = manifestPath ? await readOptionalFile(manifestPath) : undefined;
     const previousManifest = serializedManifest ? parseManifest(serializedManifest) : undefined;
-    const plan = createPlan(source, canonicalSourcePath, previousManifest);
+    const format = getInput('format') || (sourcePath.toLowerCase().endsWith('.json') ? 'json' : 'markdown');
+    const plan = format === 'json'
+        ? (() => {
+            const segmentation = segmentJson(source, canonicalSourcePath);
+            return { ...segmentation, actions: planTranslation(segmentation.segments, previousManifest) };
+        })()
+        : createPlan(source, canonicalSourcePath, previousManifest);
     let outputTarget;
     let manifestOutput;
     let pullRequest;
@@ -99764,7 +99885,9 @@ async function run() {
             ...(config?.provider.maxInputCharacters ? { maxInputCharacters: config.provider.maxInputCharacters } : {}),
             ...(config?.provider.maxOutputCharacters ? { maxOutputCharacters: config.provider.maxOutputCharacters } : {}),
         });
-        const result = await translateDocument(source, canonicalSourcePath, language, provider, previousManifest, existingTarget, glossary ? { glossary } : undefined);
+        const result = format === 'json'
+            ? await translateJsonDocument(source, canonicalSourcePath, language, provider, previousManifest, existingTarget)
+            : await translateDocument(source, canonicalSourcePath, language, provider, previousManifest, existingTarget, glossary ? { glossary } : undefined);
         await __WEBPACK_EXTERNAL_MODULE_node_fs_promises_4a3ebc43_writeFile__(targetPath, result.output, 'utf8');
         if (manifestPath) {
             manifestOutput = serializeManifest(result.manifest);

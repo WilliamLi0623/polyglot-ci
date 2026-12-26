@@ -8,7 +8,7 @@ Release-aware, Git-native localization for GitHub repositories.
 
 ## Current release
 
-The current release supports Markdown and MDX segmentation, headings, paragraphs, list items, table cells, protected inline code, link destinations, MDX expressions, JSX nodes, translation manifests, incremental planning, OpenAI-compatible, Anthropic, Gemini, and Ollama-compatible providers, and GitHub Action write modes.
+The current release supports Markdown, MDX, and JSON locale files, headings, paragraphs, list items, table cells, protected inline code, link destinations, MDX expressions, JSX nodes, translation manifests, incremental planning, OpenAI-compatible, Anthropic, Gemini, and Ollama-compatible providers, and GitHub Action write modes.
 
 The CLI and Action can run explicit OpenAI-compatible translation. The Action can write a working tree, create or update a translation Pull Request, and update managed sections of a GitHub Release body.
 

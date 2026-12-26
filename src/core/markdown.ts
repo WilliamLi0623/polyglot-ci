@@ -15,12 +15,12 @@ type AstNode = {
   };
 };
 
-export type SegmentKind = 'heading' | 'paragraph' | 'table-cell';
+export type SegmentKind = 'heading' | 'paragraph' | 'table-cell' | 'json-value';
 
 export type ProtectedToken = {
   token: string;
   value: string;
-  kind: 'inline-code' | 'link-destination' | 'mdx-expression' | 'mdx-jsx';
+  kind: 'inline-code' | 'link-destination' | 'mdx-expression' | 'mdx-jsx' | 'placeholder';
 };
 
 export type TranslationSegment = {

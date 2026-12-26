@@ -5,8 +5,10 @@ import { createPlan } from './core/engine.js';
 import { parseConfig } from './core/config.js';
 import { parseGlossary, renderGlossaryInstruction } from './core/glossary.js';
 import { estimateTranslationCost } from './core/cost.js';
+import { segmentJson, translateJsonDocument } from './parsers/json.js';
 import { parseManifest, serializeManifest } from './core/manifest.js';
 import { translateDocument } from './core/translation.js';
+import { planTranslation } from './core/planner.js';
 import type { TranslationManifest } from './core/planner.js';
 import type { TranslationPlan } from './core/engine.js';
 import { createProvider, type ProviderFactoryConfig } from './providers/factory.js';
@@ -60,7 +62,14 @@ export async function runCli(argv: string[] = process.argv.slice(2)): Promise<nu
   const source = await readFile(sourcePath, 'utf8');
   const canonicalSourcePath = relative(process.cwd(), resolve(sourcePath)).split(sep).join('/');
   const previousManifest = manifestPath ? parseManifest(await readFile(manifestPath, 'utf8')) : undefined;
-  process.stdout.write(formatPlanResult(createPlan(source, canonicalSourcePath, previousManifest), language));
+  const format = readOption(options, '--format') ?? (sourcePath.toLowerCase().endsWith('.json') ? 'json' : 'markdown');
+  const plan = format === 'json'
+    ? (() => {
+      const segmentation = segmentJson(source, canonicalSourcePath);
+      return { ...segmentation, actions: planTranslation(segmentation.segments, previousManifest) };
+    })()
+    : createPlan(source, canonicalSourcePath, previousManifest);
+  process.stdout.write(formatPlanResult(plan, language));
   return 0;
 }
 
@@ -122,15 +131,10 @@ async function runTranslate(explicitSourcePath: string | undefined, options: str
     ...(config?.provider.maxInputCharacters ? { maxInputCharacters: config.provider.maxInputCharacters } : {}),
     ...(config?.provider.maxOutputCharacters ? { maxOutputCharacters: config.provider.maxOutputCharacters } : {}),
   });
-  const result = await translateDocument(
-    source,
-    canonicalSourcePath,
-    language,
-    provider,
-    previousManifest,
-    existingTarget,
-    glossary ? { glossary } : undefined,
-  );
+  const format = readOption(options, '--format') ?? (sourcePath.toLowerCase().endsWith('.json') ? 'json' : 'markdown');
+  const result = format === 'json'
+    ? await translateJsonDocument(source, canonicalSourcePath, language, provider, previousManifest, existingTarget)
+    : await translateDocument(source, canonicalSourcePath, language, provider, previousManifest, existingTarget, glossary ? { glossary } : undefined);
 
   await writeFile(targetPath, result.output, 'utf8');
   if (manifestPath) {
