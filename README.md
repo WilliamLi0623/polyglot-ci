@@ -29,6 +29,12 @@ The CLI prints a machine-readable plan. Unchanged segments can be connected to a
 
 `translate` writes the target file only when explicitly invoked. Add `--manifest path/to/manifest.json` to persist the source and translation hashes. The provider URL can be overridden with `--base-url`, and the key environment variable with `--api-key-env`.
 
+Estimate a run before calling a provider.
+
+```bash
+node dist/src/cli.js estimate --input-characters 4000 --output-characters 2000 --target-languages 2 --input-rate 1 --output-rate 2
+```
+
 ## GitHub Action plan mode
 
 ```yaml

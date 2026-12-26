@@ -1,6 +1,6 @@
 {
   "name": "polyglot-ci",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
   "bin": {
     "polyglot-ci": "dist/src/cli.js"

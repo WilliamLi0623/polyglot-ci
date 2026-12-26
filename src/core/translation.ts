@@ -11,6 +11,7 @@ export type TranslationProviderLike = {
   translate(batch: {
     language: string;
     segments: TranslationSegment[];
+    glossary?: string;
   }): Promise<Array<{ id: string; text: string }>>;
 };
 
@@ -28,6 +29,7 @@ export async function translateDocument(
   provider: TranslationProviderLike,
   previousManifest?: TranslationManifest,
   existingTarget?: string,
+  options?: { glossary?: string },
 ): Promise<TranslationDocumentResult> {
   const plan = createPlan(source, sourcePath, previousManifest);
   const sourceById = new Map(plan.segments.map((segment) => [segment.id, segment]));
@@ -38,7 +40,11 @@ export async function translateDocument(
     .filter((segment): segment is TranslationSegment => segment !== undefined);
   const translated = toTranslate.length === 0
     ? []
-    : await provider.translate({ language, segments: toTranslate });
+    : await provider.translate({
+      language,
+      segments: toTranslate,
+      ...(options?.glossary ? { glossary: options.glossary } : {}),
+    });
   const translatedById = new Map(translated.map((result) => [result.id, result.text]));
   const replacements = new Map<string, { text: string; protected: ProtectedToken[] }>();
   const records: ManifestRecord[] = [];

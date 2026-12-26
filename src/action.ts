@@ -4,6 +4,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { relative, resolve, sep } from 'node:path';
 import { createPlan } from './core/engine.js';
 import { parseConfig } from './core/config.js';
+import { parseGlossary, renderGlossaryInstruction } from './core/glossary.js';
 import { parseManifest, serializeManifest } from './core/manifest.js';
 import { translateDocument } from './core/translation.js';
 import { createProvider, type ProviderFactoryConfig } from './providers/factory.js';
@@ -43,6 +44,9 @@ async function run(): Promise<void> {
     }
     const providerType = (config?.provider.type || 'openai-compatible') as ProviderFactoryConfig['type'];
     const existingTarget = await readOptionalFile(targetPath);
+    const glossary = config?.translation.glossary
+      ? renderGlossaryInstruction(parseGlossary(await readFile(config.translation.glossary, 'utf8')), language)
+      : undefined;
     const baseUrl = core.getInput('base-url') || config?.provider.baseUrl || 'https://api.openai.com/v1';
     const apiKeyEnv = core.getInput('api-key-env') || config?.provider.apiKeyEnv;
     const provider = createProvider({
@@ -62,6 +66,7 @@ async function run(): Promise<void> {
       provider,
       previousManifest,
       existingTarget,
+      glossary ? { glossary } : undefined,
     );
     await writeFile(targetPath, result.output, 'utf8');
     if (manifestPath) {

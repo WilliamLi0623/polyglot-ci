@@ -3,6 +3,8 @@ import { relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createPlan } from './core/engine.js';
 import { parseConfig } from './core/config.js';
+import { parseGlossary, renderGlossaryInstruction } from './core/glossary.js';
+import { estimateTranslationCost } from './core/cost.js';
 import { parseManifest, serializeManifest } from './core/manifest.js';
 import { translateDocument } from './core/translation.js';
 import type { TranslationManifest } from './core/planner.js';
@@ -38,6 +40,9 @@ export async function runCli(argv: string[] = process.argv.slice(2)): Promise<nu
   if (command === 'translate') {
     return runTranslate(explicitSourcePath, options);
   }
+  if (command === 'estimate') {
+    return runEstimate(options);
+  }
   if (command !== 'plan') {
     console.error('Usage: polyglot-ci plan [markdown-file] [--config <path>] [--language <code>] [--manifest <path>]');
     return 2;
@@ -56,6 +61,26 @@ export async function runCli(argv: string[] = process.argv.slice(2)): Promise<nu
   const canonicalSourcePath = relative(process.cwd(), resolve(sourcePath)).split(sep).join('/');
   const previousManifest = manifestPath ? parseManifest(await readFile(manifestPath, 'utf8')) : undefined;
   process.stdout.write(formatPlanResult(createPlan(source, canonicalSourcePath, previousManifest), language));
+  return 0;
+}
+
+function runEstimate(options: string[]): number {
+  const inputCharacters = readNumberOption(options, '--input-characters');
+  const outputCharacters = readNumberOption(options, '--output-characters');
+  const targetLanguages = readNumberOption(options, '--target-languages') ?? 1;
+  const inputRate = readNumberOption(options, '--input-rate');
+  const outputRate = readNumberOption(options, '--output-rate');
+  if (inputCharacters === undefined || outputCharacters === undefined || inputRate === undefined || outputRate === undefined) {
+    console.error('estimate requires --input-characters, --output-characters, --input-rate, and --output-rate');
+    return 2;
+  }
+  process.stdout.write(`${JSON.stringify(estimateTranslationCost({
+    inputCharacters,
+    outputCharacters,
+    targetLanguages,
+    inputUsdPerMillionTokens: inputRate,
+    outputUsdPerMillionTokens: outputRate,
+  }), null, 2)}\n`);
   return 0;
 }
 
@@ -82,6 +107,9 @@ async function runTranslate(explicitSourcePath: string | undefined, options: str
   const manifestPath = readOption(options, '--manifest');
   const previousManifest = manifestPath ? parseManifest(await readFile(manifestPath, 'utf8')) : undefined;
   const existingTarget = await readOptionalFile(targetPath);
+  const glossary = config?.translation.glossary
+    ? renderGlossaryInstruction(parseGlossary(await readFile(config.translation.glossary, 'utf8')), language)
+    : undefined;
   const apiKeyEnv = readOption(options, '--api-key-env') ?? config?.provider.apiKeyEnv;
   const baseUrl = readOption(options, '--base-url') ?? config?.provider.baseUrl ?? 'https://api.openai.com/v1';
   const provider = createProvider({
@@ -101,6 +129,7 @@ async function runTranslate(explicitSourcePath: string | undefined, options: str
     provider,
     previousManifest,
     existingTarget,
+    glossary ? { glossary } : undefined,
   );
 
   await writeFile(targetPath, result.output, 'utf8');
@@ -133,6 +162,13 @@ function isNodeError(error: unknown): error is NodeJS.ErrnoException {
 function readOption(options: string[], name: string): string | undefined {
   const index = options.indexOf(name);
   return index >= 0 ? options[index + 1] : undefined;
+}
+
+function readNumberOption(options: string[], name: string): number | undefined {
+  const value = readOption(options, name);
+  if (value === undefined) return undefined;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : undefined;
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

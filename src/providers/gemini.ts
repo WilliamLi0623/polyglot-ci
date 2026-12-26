@@ -25,9 +25,9 @@ export class GeminiProvider {
     this.options = options;
   }
 
-  public async translate(batch: { language: string; segments: TranslationSegment[] }): Promise<TranslationResult[]> {
+  public async translate(batch: { language: string; segments: TranslationSegment[]; glossary?: string }): Promise<TranslationResult[]> {
     const payload = {
-      systemInstruction: { parts: [{ text: TRANSLATION_SYSTEM_PROMPT }] },
+      systemInstruction: { parts: [{ text: `${TRANSLATION_SYSTEM_PROMPT}${batch.glossary ? `\n\n${batch.glossary}` : ''}` }] },
       contents: [{
         role: 'user',
         parts: [{ text: JSON.stringify({

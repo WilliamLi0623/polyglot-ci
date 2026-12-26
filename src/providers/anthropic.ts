@@ -25,11 +25,11 @@ export class AnthropicProvider {
     this.options = options;
   }
 
-  public async translate(batch: { language: string; segments: TranslationSegment[] }): Promise<TranslationResult[]> {
+  public async translate(batch: { language: string; segments: TranslationSegment[]; glossary?: string }): Promise<TranslationResult[]> {
     const payload = {
       model: this.options.model,
       max_tokens: 4096,
-      system: TRANSLATION_SYSTEM_PROMPT,
+      system: `${TRANSLATION_SYSTEM_PROMPT}${batch.glossary ? `\n\n${batch.glossary}` : ''}`,
       messages: [{
         role: 'user',
         content: JSON.stringify({

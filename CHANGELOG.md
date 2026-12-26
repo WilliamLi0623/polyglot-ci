@@ -2,6 +2,14 @@
 
 All notable changes to Polyglot CI are documented here.
 
+## [0.4.0] - 2026-12-26
+
+### Added
+
+- Glossary parsing with do-not-translate terms and language-specific terminology.
+- Glossary instructions passed to all provider adapters.
+- Character-based token and cost estimator exposed through the CLI.
+
 ## [0.3.0] - 2026-12-26
 
 ### Added
