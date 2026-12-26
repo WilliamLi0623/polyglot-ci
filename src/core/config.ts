@@ -5,6 +5,7 @@ const providerSchema = z.object({
   type: z.enum(['openai-compatible', 'openai', 'anthropic', 'gemini', 'ollama']),
   model: z.string().min(1),
   base_url: z.string().url().optional(),
+  api_key_env: z.string().min(1).optional(),
   max_attempts: z.number().int().min(1).max(10).default(3),
   retry_base_delay_ms: z.number().int().min(0).max(60000).default(500),
   max_input_characters: z.number().int().positive().optional(),
@@ -57,6 +58,7 @@ export type I18nConfig = {
     type: z.infer<typeof providerSchema>['type'];
     model: string;
     baseUrl?: string;
+    apiKeyEnv?: string;
     maxAttempts: number;
     retryBaseDelayMs: number;
     maxInputCharacters?: number;
@@ -105,6 +107,7 @@ export function parseConfig(serialized: string): I18nConfig {
       type: value.provider.type,
       model: value.provider.model,
       ...(value.provider.base_url ? { baseUrl: value.provider.base_url } : {}),
+      ...(value.provider.api_key_env ? { apiKeyEnv: value.provider.api_key_env } : {}),
       maxAttempts: value.provider.max_attempts,
       retryBaseDelayMs: value.provider.retry_base_delay_ms,
       ...(value.provider.max_input_characters ? { maxInputCharacters: value.provider.max_input_characters } : {}),

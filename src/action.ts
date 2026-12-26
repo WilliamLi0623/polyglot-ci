@@ -6,7 +6,7 @@ import { createPlan } from './core/engine.js';
 import { parseConfig } from './core/config.js';
 import { parseManifest, serializeManifest } from './core/manifest.js';
 import { translateDocument } from './core/translation.js';
-import { OpenAICompatibleProvider } from './providers/openai-compatible.js';
+import { createProvider, type ProviderFactoryConfig } from './providers/factory.js';
 import { publishPullRequest, type GitHubGitApi } from './github/pull-request.js';
 import { updateReleaseBody, type GitHubReleaseApi } from './github/release.js';
 import type { ReleaseSection } from './release/release-notes.js';
@@ -41,21 +41,19 @@ async function run(): Promise<void> {
     if (!model) {
       throw new Error('translate mode requires model input or provider.model in config');
     }
-    const providerType = config?.provider.type || 'openai-compatible';
-    if (providerType !== 'openai-compatible') {
-      throw new Error(`Provider type ${providerType} is not wired into the Action yet`);
-    }
+    const providerType = (config?.provider.type || 'openai-compatible') as ProviderFactoryConfig['type'];
     const existingTarget = await readOptionalFile(targetPath);
     const baseUrl = core.getInput('base-url') || config?.provider.baseUrl || 'https://api.openai.com/v1';
-    const apiKeyEnv = core.getInput('api-key-env') || 'OPENAI_API_KEY';
-    const provider = new OpenAICompatibleProvider({
+    const apiKeyEnv = core.getInput('api-key-env') || config?.provider.apiKeyEnv;
+    const provider = createProvider({
+      type: providerType,
       baseUrl,
       model,
+      ...(apiKeyEnv ? { apiKeyEnv } : {}),
       ...(config?.provider.maxAttempts ? { maxAttempts: config.provider.maxAttempts } : {}),
       ...(config?.provider.retryBaseDelayMs !== undefined ? { retryBaseDelayMs: config.provider.retryBaseDelayMs } : {}),
       ...(config?.provider.maxInputCharacters ? { maxInputCharacters: config.provider.maxInputCharacters } : {}),
       ...(config?.provider.maxOutputCharacters ? { maxOutputCharacters: config.provider.maxOutputCharacters } : {}),
-      ...(process.env[apiKeyEnv] ? { apiKey: process.env[apiKeyEnv] } : {}),
     });
     const result = await translateDocument(
       source,

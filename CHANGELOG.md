@@ -2,6 +2,14 @@
 
 All notable changes to Polyglot CI are documented here.
 
+## [0.2.0] - 2026-12-26
+
+### Added
+
+- Anthropic Messages API and Gemini `generateContent` provider adapters.
+- Provider factory selection for OpenAI-compatible, Anthropic, Gemini, and Ollama-compatible endpoints.
+- Provider adapter tests with protected-token validation.
+
 ## [0.1.0] - 2026-12-25
 
 ### Added

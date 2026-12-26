@@ -7,7 +7,7 @@ import { parseManifest, serializeManifest } from './core/manifest.js';
 import { translateDocument } from './core/translation.js';
 import type { TranslationManifest } from './core/planner.js';
 import type { TranslationPlan } from './core/engine.js';
-import { OpenAICompatibleProvider } from './providers/openai-compatible.js';
+import { createProvider, type ProviderFactoryConfig } from './providers/factory.js';
 
 export function formatPlanResult(plan: TranslationPlan, language: string): string {
   return `${JSON.stringify({
@@ -75,26 +75,24 @@ async function runTranslate(explicitSourcePath: string | undefined, options: str
     console.error('translate requires --model or provider.model in the config');
     return 2;
   }
-  const providerType = config?.provider.type ?? 'openai-compatible';
-  if (providerType !== 'openai-compatible') {
-    throw new Error(`Provider type ${providerType} is not wired into the CLI yet`);
-  }
+  const providerType = (readOption(options, '--provider') ?? config?.provider.type ?? 'openai-compatible') as ProviderFactoryConfig['type'];
 
   const source = await readFile(sourcePath, 'utf8');
   const canonicalSourcePath = relative(process.cwd(), resolve(sourcePath)).split(sep).join('/');
   const manifestPath = readOption(options, '--manifest');
   const previousManifest = manifestPath ? parseManifest(await readFile(manifestPath, 'utf8')) : undefined;
   const existingTarget = await readOptionalFile(targetPath);
-  const apiKeyEnv = readOption(options, '--api-key-env') ?? 'OPENAI_API_KEY';
+  const apiKeyEnv = readOption(options, '--api-key-env') ?? config?.provider.apiKeyEnv;
   const baseUrl = readOption(options, '--base-url') ?? config?.provider.baseUrl ?? 'https://api.openai.com/v1';
-  const provider = new OpenAICompatibleProvider({
+  const provider = createProvider({
+    type: providerType,
     baseUrl,
     model,
+    ...(apiKeyEnv ? { apiKeyEnv } : {}),
     ...(config?.provider.maxAttempts ? { maxAttempts: config.provider.maxAttempts } : {}),
     ...(config?.provider.retryBaseDelayMs !== undefined ? { retryBaseDelayMs: config.provider.retryBaseDelayMs } : {}),
     ...(config?.provider.maxInputCharacters ? { maxInputCharacters: config.provider.maxInputCharacters } : {}),
     ...(config?.provider.maxOutputCharacters ? { maxOutputCharacters: config.provider.maxOutputCharacters } : {}),
-    ...(process.env[apiKeyEnv] ? { apiKey: process.env[apiKeyEnv] } : {}),
   });
   const result = await translateDocument(
     source,
